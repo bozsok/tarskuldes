@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#006A60">
+    <title>Társküldés</title>
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- PIN-kód belépő nézet (kizárólag távoli eszközökön, ha nincs hitelesítve) -->
+    <div id="loginScreen" class="login-screen hidden">
+        <div class="card login-card">
+            <div class="login-header">
+                <div class="icon-box icon-box-lg">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="17 8 12 3 7 8"/>
+                        <line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="login-title">Társküldés</h1>
+                    <p id="loginSubtitle" class="login-subtitle">Helyi fájlküldés hitelesítése</p>
+                </div>
+            </div>
+
+            <div class="inset-box login-info">
+                Add meg a fő számítógépen megjelenő PIN-kódot a csatlakozáshoz, vagy olvasd be újra a QR-kódot.
+            </div>
+
+            <form id="loginForm" class="login-form">
+                <label for="pinInput" class="field-label">PIN-kód</label>
+                <input id="pinInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8"
+                       class="text-input pin-input" placeholder="pl. 4829" required>
+                <div id="loginError" class="danger-banner hidden"></div>
+                <button type="submit" class="btn btn-primary btn-full">Csatlakozás</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Fő alkalmazás -->
+    <div id="appShell" class="app-shell hidden">
+        <!-- Felső fehér fejléc: Fogadás / Küldés / Beállítások -->
+        <header class="top-header">
+            <div class="top-header-left">
+                <span id="liveTransferBadge" class="status-pill status-pill-accent hidden">
+                    <span class="dot dot-accent"></span>
+                    <span>ÁTVITEL FOLYAMATBAN</span>
+                </span>
+            </div>
+
+            <nav class="nav-tabs" aria-label="Fő navigáció">
+                <button type="button" class="nav-tab active" data-tab="send">Küldés</button>
+                <button type="button" class="nav-tab" data-tab="receive">Fogadás <span id="receivePendingBadge" class="tab-badge hidden">0</span></button>
+                <button type="button" id="settingsTabBtn" class="nav-tab" data-tab="settings">Beállítások</button>
+            </nav>
+
+            <div class="top-header-right">
+                <span class="status-pill status-pill-success">
+                    <span class="dot dot-success"></span>
+                    <span>Helyi szerver: Aktív</span>
+                </span>
+                <span id="roleBadge" class="inset-chip">
+                    <span id="roleBadgeText">Fő számítógép</span>
+                </span>
+            </div>
+        </header>
+
+        <!-- Fő tartalom -->
+        <main class="main-scroll">
+            <div class="page-container">
+
+                <!-- ==================== 1. FOGADÁS ==================== -->
+                <section id="tab-receive" class="tab-view hidden">
+                    <div class="card page-header-card">
+                        <div class="page-header-left">
+                            <div class="icon-box icon-box-lg">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                    <polyline points="7 10 12 15 17 10"/>
+                                    <line x1="12" y1="15" x2="12" y2="3"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <div class="title-row">
+                                    <h1 class="page-title">Fogadás</h1>
+                                    <span id="deviceNameBadge" class="mini-badge">Számítógép</span>
+                                </div>
+                                <p id="receiveSubtitle" class="page-subtitle">Beérkező fájlok fogadása és új eszközök csatlakoztatása.</p>
+                            </div>
+                        </div>
+
+                        <div class="header-pill">
+                            <span class="dot dot-accent"></span>
+                            <span class="header-pill-label">Helyi szerver:</span>
+                            <span id="headerPortValue" class="header-pill-value">4000-es port</span>
+                        </div>
+                    </div>
+
+                    <div class="stack-gap">
+                        <!-- Függőben lévő jóváhagyások (csak hoston) -->
+                        <div id="pendingRequestsContainer" class="stack-gap hidden"></div>
+
+                        <!-- PC-n: Beérkezett fájlok | Telefonon: Letölthető fájlok a PC-ről -->
+                        <div class="card">
+                            <div class="inset-box card-sub-header">
+                                <div class="sub-header-left">
+                                    <div class="icon-box icon-box-sm">
+                                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                            <polyline points="7 10 12 15 17 10"/>
+                                            <line x1="12" y1="15" x2="12" y2="3"/>
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <h2 id="receiveListHeading" class="card-heading">Beérkezett fájlok</h2>
+                                        <p id="receiveListDesc" class="card-desc">A fő számítógépre mentett legutóbbi fájlok.</p>
+                                    </div>
+                                </div>
+                                <div class="sub-header-actions">
+                                    <button type="button" id="receiveZipBtn" class="btn btn-primary btn-sm hidden">Összes letöltése (.zip)</button>
+                                    <button type="button" id="openSaveDirBtn" class="btn btn-secondary btn-sm hidden">Mappa megnyitása</button>
+                                </div>
+                            </div>
+
+                            <!-- Beérkező átvitel élő folyamatjelzője (fogadó gépen) -->
+                            <div id="receiveProgressBox" class="progress-box receive-progress-box hidden">
+                                <div class="progress-top">
+                                    <span id="receiveProgressName" class="progress-name">Fogadás…</span>
+                                    <span id="receiveProgressStats" class="progress-stats tabular">0%</span>
+                                </div>
+                                <div class="progress-track">
+                                    <div id="receiveProgressBar" class="progress-fill"></div>
+                                </div>
+                                <div class="progress-bottom">
+                                    <span id="receiveProgressDetail" class="progress-detail">Előkészítés…</span>
+                                </div>
+                            </div>
+
+                            <div id="receivePrimaryList" class="item-list"></div>
+                        </div>
+
+                        <!-- Beérkezett szövegek / linkek (csak ha van üzenet, hogy ne legyen zsúfolt) -->
+                        <div id="receiveMessagesCard" class="card hidden">
+                            <div class="inset-box card-sub-header">
+                                <div class="sub-header-left">
+                                    <div class="icon-box icon-box-sm">
+                                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <h2 class="card-heading">Beérkezett szövegek és linkek</h2>
+                                        <p class="card-desc">Egy kattintással a vágólapra másolhatók.</p>
+                                    </div>
+                                </div>
+                                <button type="button" id="clearReceiveMessagesBtn" class="btn btn-secondary btn-sm">Ürítés</button>
+                            </div>
+                            <div id="receiveMessagesList" class="item-list"></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== 2. KÜLDÉS ==================== -->
+                <section id="tab-send" class="tab-view">
+                    <div class="card page-header-card">
+                        <div class="page-header-left">
+                            <div class="icon-box icon-box-lg">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                    <polyline points="17 8 12 3 7 8"/>
+                                    <line x1="12" y1="3" x2="12" y2="15"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <h1 class="page-title">Küldés</h1>
+                                <p id="sendSubtitle" class="page-subtitle">Fájlok, mappák és szövegek küldése a csatlakozott eszközökre.</p>
+                            </div>
+                        </div>
+
+                        <!-- Módváltó: Fájl / Mappa vagy Szöveg / Link -->
+                        <div class="mode-switch" role="tablist" aria-label="Küldés típusa">
+                            <button type="button" class="mode-btn active" data-send-mode="files">Fájl / Mappa</button>
+                            <button type="button" class="mode-btn" data-send-mode="text">Szöveg / Link</button>
+                        </div>
+                    </div>
+
+                    <div class="home-grid">
+                        <!-- BAL OSZLOP: Küldés (Fájl/Mappa vagy Szöveg/Link) -->
+                        <div class="home-left">
+                            <!-- Cél eszköz választó (csak PC-n: Telefon/Böngésző vagy felismert másik PC) -->
+                            <div id="peerTargetBar" class="card peer-bar hidden">
+                                <div class="peer-bar-head">
+                                    <span class="list-title">Cél eszköz</span>
+                                    <button type="button" id="refreshPeersBtn" class="btn btn-secondary btn-xs">Keresés frissítése</button>
+                                </div>
+                                <div id="peerTargetList" class="peer-chips"></div>
+                            </div>
+
+                            <!-- KÜLDÉS: Fájl és Mappa mód -->
+                            <div id="sendModeFiles" class="send-stack">
+                                <div class="card">
+                                    <div id="dropZone" class="drop-zone">
+                                        <div class="drop-zone-icon">
+                                            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                                <polyline points="14 2 14 8 20 8"/>
+                                                <line x1="12" y1="18" x2="12" y2="12"/>
+                                                <polyline points="9 15 12 12 15 15"/>
+                                            </svg>
+                                        </div>
+                                        <div id="dropZoneTitle" class="drop-zone-title">Húzd ide a küldendő fájlokat vagy mappákat</div>
+                                        <div class="drop-zone-sub">vagy válaszd ki őket az alábbi gombokkal</div>
+                                        <div class="drop-zone-buttons">
+                                            <button type="button" id="pickFilesBtn" class="btn btn-primary">Fájlok választása</button>
+                                            <button type="button" id="pickFolderBtn" class="btn btn-secondary">Mappa választása</button>
+                                        </div>
+                                        <input id="fileInput" type="file" multiple class="hidden">
+                                        <input id="folderInput" type="file" webkitdirectory directory multiple class="hidden">
+                                    </div>
+
+                                    <!-- Aktív feltöltés folyamatjelzője -->
+                                    <div id="uploadProgressBox" class="progress-box hidden">
+                                        <div class="progress-top">
+                                            <span id="uploadFileName" class="progress-name">Feltöltés…</span>
+                                            <span id="uploadStats" class="progress-stats tabular">0%</span>
+                                        </div>
+                                        <div class="progress-track">
+                                            <div id="uploadBar" class="progress-fill"></div>
+                                        </div>
+                                        <div class="progress-bottom">
+                                            <span id="uploadDetail" class="progress-detail">Előkészítés…</span>
+                                            <button type="button" id="cancelUploadBtn" class="btn btn-danger btn-xs">Megszakítás</button>
+                                        </div>
+                                    </div>
+
+                                    <div id="uploadFeedback" class="hint-banner hidden"></div>
+                                </div>
+
+                                <!-- PC-n: Megosztásra kikészített fájlok | Telefonon: Elküldött fájlok -->
+                                <div class="card">
+                                    <div class="inset-box card-sub-header">
+                                        <div class="sub-header-left">
+                                            <h2 id="sendListHeading" class="card-heading">Megosztásra kész fájlok</h2>
+                                            <span id="sendListCount" class="count-pill tabular">0</span>
+                                        </div>
+                                        <div class="sub-header-actions">
+                                            <button type="button" id="sendZipBtn" class="btn btn-secondary btn-sm hidden">Összes letöltése (.zip)</button>
+                                            <button type="button" id="clearOutboxBtn" class="btn btn-secondary btn-sm hidden">Lista ürítése</button>
+                                        </div>
+                                    </div>
+                                    <div id="sendSecondaryList" class="item-list"></div>
+                                </div>
+                            </div>
+
+                            <!-- KÜLDÉS: Szöveg és Link mód -->
+                            <div id="sendModeText" class="send-stack hidden">
+                                <div class="card">
+                                    <form id="messageForm" class="message-form">
+                                        <textarea id="messageInput" class="text-input message-textarea" rows="3"
+                                                  placeholder="Írj vagy illessz be ide egy linket, jegyzetet, szöveget…"></textarea>
+                                        <button type="submit" class="btn btn-primary">Küldés</button>
+                                    </form>
+
+                                    <div class="list-header">
+                                        <span class="list-title">Elküldött és fogadott szövegek</span>
+                                        <button type="button" id="clearSendMessagesBtn" class="btn btn-secondary btn-xs hidden">Ürítés</button>
+                                    </div>
+                                    <div id="sendMessagesList" class="item-list"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- JOBB OSZLOP: Kompakt Csatlakozás kártya -->
+                        <aside class="home-right">
+                            <div class="card">
+                                <div class="inset-box card-sub-header">
+                                    <div class="sub-header-left">
+                                        <svg class="accent-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                                            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                                        </svg>
+                                        <h2 class="card-heading">Csatlakozás</h2>
+                                    </div>
+                                    <span id="securityBadge" class="mini-badge">PIN VÉDETT</span>
+                                </div>
+
+                                <!-- HOST: adapterválasztó, QR, PIN -->
+                                <div id="hostConnectPanel" class="hidden">
+                                    <div class="field-block">
+                                        <label for="adapterSelect" class="field-label">Hálózati adapter</label>
+                                        <select id="adapterSelect" class="text-input"></select>
+                                    </div>
+
+                                    <div class="qr-card">
+                                        <img id="qrImage" class="qr-image" alt="QR-kód a telefonos csatlakozáshoz">
+                                        <div class="qr-url-row">
+                                            <code id="connectUrlText" class="mono-url">http://...</code>
+                                            <button type="button" id="copyUrlBtn" class="btn btn-secondary btn-xs">Másolás</button>
+                                        </div>
+                                        <div class="qr-hint">Olvasd be a telefon kamerájával a gyors belépéshez.</div>
+                                    </div>
+
+                                    <div class="inset-box pin-row">
+                                        <div>
+                                            <div class="pin-label">Aktív PIN-kód (másik PC-hez)</div>
+                                            <div id="activePinValue" class="pin-value tabular">----</div>
+                                        </div>
+                                        <button type="button" id="regenPinBtn" class="btn btn-secondary btn-sm">Új kód</button>
+                                    </div>
+                                </div>
+
+                                <!-- TÁVOLI ESZKÖZ: kijelentkezés -->
+                                <div id="remoteActionsBox" class="remote-actions hidden">
+                                    <button type="button" id="logoutBtn" class="btn btn-secondary btn-full">Kijelentkezés</button>
+                                </div>
+                            </div>
+                        </aside>
+                    </div>
+                </section>
+
+                <!-- ==================== 3. BEÁLLÍTÁSOK (csak host) ==================== -->
+                <section id="tab-settings" class="tab-view hidden">
+                    <div class="card page-header-card">
+                        <div class="page-header-left">
+                            <div class="icon-box icon-box-lg">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="3"/>
+                                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <h1 class="page-title">Beállítások</h1>
+                                <p class="page-subtitle">Mentési mappa, fogadási mód, eszköznév, biztonság és napló.</p>
+                            </div>
+                        </div>
+                        <button type="button" id="saveSettingsBtn" class="btn btn-primary">Beállítások mentése</button>
+                    </div>
+
+                    <div id="settingsFeedback" class="hint-banner hidden"></div>
+
+                    <!-- 2x2 kártyás rács (Társnézet SettingsView) -->
+                    <div class="settings-grid">
+                        <!-- 1. Mentési mappa -->
+                        <div class="card">
+                            <div class="settings-card-head">
+                                <div class="icon-box icon-box-sm">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                                    </svg>
+                                </div>
+                                <div>
+                                    <h2 class="card-heading">Mentési mappa</h2>
+                                    <p class="card-desc">A beérkező fájlok és mappák alapértelmezett célhelye</p>
+                                </div>
+                            </div>
+
+                            <label for="saveDirInput" class="field-label">Célmappa útvonala</label>
+                            <div class="input-with-btn">
+                                <input id="saveDirInput" type="text" class="text-input mono">
+                                <button type="button" id="browseFolderBtn" class="btn btn-secondary">Tallózás…</button>
+                            </div>
+                            <div class="settings-actions-row">
+                                <button type="button" id="settingsOpenFolderBtn" class="btn btn-secondary btn-sm">Mappa megnyitása Intézőben</button>
+                            </div>
+                        </div>
+
+                        <!-- 2. Fogadás és diagnosztika (Napló megnyitása gombbal, mint a Társnézetben) -->
+                        <div class="card">
+                            <div class="settings-card-head">
+                                <div class="icon-box icon-box-sm">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="20 6 9 17 4 12"/>
+                                    </svg>
+                                </div>
+                                <div>
+                                    <h2 class="card-heading">Fogadás és naplózás</h2>
+                                    <p class="card-desc">Gyors mentés, duplikátumvédelem és eseménynapló</p>
+                                </div>
+                            </div>
+
+                            <label class="inset-box checkbox-row">
+                                <input id="quickSaveCheckbox" type="checkbox">
+                                <span>
+                                    <strong>Gyors mentés (Quick Save)</strong><br>
+                                    <small class="muted-text">A hitelesített eszközökről érkező fájlok külön rákérdezés nélkül azonnal mentődnek.</small>
+                                </span>
+                            </label>
+
+                            <div class="inset-box info-note">
+                                <strong>Duplikátumvédelem aktív:</strong> azonos fájlnév esetén automatikus sorszámozás (<code>fájl (1).pdf</code>).
+                            </div>
+
+                            <div class="inset-box settings-log-row">
+                                <div>
+                                    <div class="status-row-label">Munkamenet-napló</div>
+                                    <div class="card-desc">Küldési és fogadási események, hibanapló</div>
+                                </div>
+                                <button type="button" id="openLogsBtn" class="btn btn-secondary btn-sm">Napló megnyitása →</button>
+                            </div>
+                        </div>
+
+                        <!-- 3. Eszköz azonosítása -->
+                        <div class="card">
+                            <div class="settings-card-head">
+                                <div class="icon-box icon-box-sm">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+                                        <line x1="8" y1="21" x2="16" y2="21"/>
+                                        <line x1="12" y1="17" x2="12" y2="21"/>
+                                    </svg>
+                                </div>
+                                <div>
+                                    <h2 class="card-heading">Azonosítás és profil</h2>
+                                    <p class="card-desc">A hálózaton megjelenő eszköznév testreszabása</p>
+                                </div>
+                            </div>
+
+                            <label for="deviceNameInput" class="field-label">Saját gép neve</label>
+                            <input id="deviceNameInput" type="text" maxlength="40" class="text-input" placeholder="pl. Tanári PC">
+
+                            <div class="inset-box settings-log-row">
+                                <label class="checkbox-inline">
+                                    <input id="startWithWindowsCheckbox" type="checkbox">
+                                    <span><strong>Indítás a Windows-zal</strong> <small class="muted-text">(tálcára minimalizálva)</small></span>
+                                </label>
+                                <button type="button" id="openTaskbarSettingsBtn" class="btn btn-secondary btn-xs" title="Windows tálcabeállítások megnyitása az ikon láthatóvá tételéhez">Tálcaikonok…</button>
+                            </div>
+                        </div>
+
+                        <!-- 4. Biztonság és hozzáférés -->
+                        <div class="card">
+                            <div class="settings-card-head">
+                                <div class="icon-box icon-box-sm icon-box-danger">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                                    </svg>
+                                </div>
+                                <div>
+                                    <h2 class="card-heading">Biztonság és hozzáférés</h2>
+                                    <p class="card-desc">Eduroam és közös Wi-Fi hálózatok védelme</p>
+                                </div>
+                            </div>
+
+                            <label class="inset-box checkbox-row">
+                                <input id="requirePinCheckbox" type="checkbox">
+                                <span>
+                                    <strong>PIN-kód / QR-token megkövetelése</strong><br>
+                                    <small class="muted-text">Ajánlott iskolai (Eduroam) vagy nyilvános hálózaton.</small>
+                                </span>
+                            </label>
+
+                            <label for="customPinInput" class="field-label">Állandó PIN-kód (opcionális, üresen hagyva véletlenszerű)</label>
+                            <input id="customPinInput" type="text" inputmode="numeric" maxlength="8" class="text-input mono" placeholder="Üresen hagyva: 4 jegyű véletlen kód">
+                        </div>
+                    </div>
+                    <!-- Társított (megbízható) eszközök kártya -->
+                    <div class="card trusted-card">
+                        <div class="inset-box card-sub-header">
+                            <div class="sub-header-left">
+                                <div class="icon-box icon-box-sm">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
+                                        <line x1="12" y1="18" x2="12.01" y2="18"/>
+                                    </svg>
+                                </div>
+                                <div>
+                                    <h2 class="card-heading">Társított (megjegyzett) eszközök</h2>
+                                    <p class="card-desc">Csak a böngészős csatlakozásra érvényes (P2P-protokollosra nem); újraindítás után is QR-kód és PIN nélkül beléphetnek.</p>
+                                </div>
+                            </div>
+                            <button type="button" id="clearTrustedBtn" class="btn btn-secondary btn-sm btn-danger-outline hidden">Összes visszavonása</button>
+                        </div>
+                        <div id="trustedDevicesList" class="item-list"></div>
+                    </div>
+                </section>
+                <section id="tab-logs" class="tab-view hidden">
+                    <div class="card page-header-card">
+                        <div class="page-header-left">
+                            <div class="icon-box icon-box-lg">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                    <polyline points="14 2 14 8 20 8"/>
+                                    <line x1="16" y1="13" x2="8" y2="13"/>
+                                    <line x1="16" y1="17" x2="8" y2="17"/>
+                                    <polyline points="10 9 9 9 8 9"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <h1 class="page-title">Naplózás és eseménykezelés</h1>
+                                <p class="page-subtitle">Küldési és fogadási előzmények, hálózati események valós időben.</p>
+                            </div>
+                        </div>
+
+                        <div class="sub-header-actions">
+                            <button type="button" id="backToSettingsBtn" class="btn btn-secondary btn-sm">← Vissza a Beállításokhoz</button>
+                            <a href="/api/logs/download" class="btn btn-secondary btn-sm">Mentés .log fájlba…</a>
+                            <button type="button" id="clearLogsBtn" class="btn btn-secondary btn-sm btn-danger-outline hidden">Naplónézet ürítése</button>
+                        </div>
+                    </div>
+
+                    <div class="log-card">
+                        <div class="log-card-header">
+                            <span class="mono">tarskuldes.log</span>
+                            <span id="logCountText" class="muted-text tabular">0 bejegyzés</span>
+                        </div>
+                        <div id="logContainer" class="log-body mono"></div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+
+        <!-- Alsó állapotsáv -->
+        <footer class="footer-bar">
+            <div class="footer-left">
+                <span class="dot dot-success"></span>
+                <span id="footerStatusText">Helyi szerver aktív</span>
+                <span class="footer-sep">|</span>
+                <span id="footerDeviceText">Társküldés</span>
+            </div>
+            <div class="footer-right">
+                <span id="footerVersionText">v1.0.0</span>
+                <span class="footer-sep">|</span>
+                <span class="footer-secure">Helyi hálózati csatorna</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Dedikált Társnézet-stílusú modal ablak (böngészős alert/confirm helyett) -->
+    <div id="appModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-dialog">
+            <div class="modal-head">
+                <div id="modalIconBox" class="icon-box icon-box-lg">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h2 id="modalTitle" class="modal-title">Megerősítés</h2>
+                    <p id="modalMessage" class="modal-message"></p>
+                </div>
+            </div>
+            <div id="modalDetails" class="inset-box modal-details hidden"></div>
+            <div id="modalInputWrap" class="modal-input-wrap hidden">
+                <input id="modalInput" type="text" maxlength="40" class="text-input" placeholder="pl. Tanári PC">
+            </div>
+            <div class="modal-actions">
+                <button type="button" id="modalCancelBtn" class="btn btn-secondary">Mégse</button>
+                <button type="button" id="modalConfirmBtn" class="btn btn-primary">Rendben</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

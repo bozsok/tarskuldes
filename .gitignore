@@ -1,0 +1,38 @@
+# Lefordított binárisok és kiadási csomagok
+*.exe
+*.apk
+*.aab
+
+# Aláírókulcsok és érzékeny / gépfüggő fájlok
+*.jks
+*.keystore
+android/local.properties
+tarskuldes.config.json
+.env
+.env.*
+
+# Android / Gradle / Kotlin fordítási és gyorsítótár-könyvtárak
+android/.gradle/
+android/.kotlin/
+android/.cxx/
+android/build/
+android/app/build/
+android/captures/
+
+# Go teszt- és lefedettségi kimenetek
+*.test
+*.out
+coverage.*
+
+# Naplók és ideiglenes fájlok
+*.log
+*.tmp
+*.bak
+
+# Operációs rendszer és szerkesztők
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.iml
