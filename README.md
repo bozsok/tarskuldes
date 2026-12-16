@@ -27,6 +27,15 @@ Könnyű, telepítés nélkül futtatható, helyi hálózati fájl-, mappa- és 
 - `--port 4000` – egyedi port megadása (foglaltság esetén automatikusan a következő szabad portra lép).
 - `--silent` vagy `--no-browser` – csendes indítás a tálcán, böngészőnyitás nélkül.
 
+## Hibaelhárítás – Windows Tűzfal
+Ha a telefon vagy a másik számítógép látja a gépet a listában, de küldéskor időtúllépéssel (*„A célgép nem érhető el … after 8000ms”*) elutasítja a kapcsolatot, a Windows Defender Tűzfal blokkolja a bejövő `4000`-es TCP portot.
+
+Engedélyezés **rendszergazdaként futtatott** PowerShell ablakból:
+```powershell
+New-NetFirewallRule -DisplayName "Társküldés (TCP 4000)" -Direction Inbound -Protocol TCP -LocalPort 4000 -Action Allow -Profile Private
+```
+*(Egyedi `--port` használata esetén a `-LocalPort` értékét a használt portszámra kell cserélni.)*
+
 ## Fordítás forráskódból
 ```powershell
 go build -ldflags="-H=windowsgui -s -w" -o Tarskuldes.exe .
